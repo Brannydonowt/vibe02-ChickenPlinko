@@ -13,20 +13,33 @@ export default class HUDScene extends Phaser.Scene {
   create() {
     const iconSize = 20;
 
-    // Gold display: icon + text
+    // Gold display: centered pill badge
+    const badgeWidth = 140;
+    const badgeHeight = 36;
+    const badgeX = GAME_WIDTH / 2;
+    const badgeY = 30;
+
+    this.add.graphics()
+      .fillStyle(0x000000, 0.6)
+      .fillRoundedRect(badgeX - badgeWidth / 2, badgeY - badgeHeight / 2, badgeWidth, badgeHeight, badgeHeight / 2)
+      .lineStyle(2, 0xffd700, 0.8)
+      .strokeRoundedRect(badgeX - badgeWidth / 2, badgeY - badgeHeight / 2, badgeWidth, badgeHeight, badgeHeight / 2);
+
     if (this.textures.exists('icon_coin')) {
-      this.add.image(16 + iconSize / 2, 24, 'icon_coin').setDisplaySize(iconSize, iconSize);
+      this.add.image(badgeX - badgeWidth / 2 + 20, badgeY, 'icon_coin').setDisplaySize(24, 24);
     }
-    this.goldText = this.add.text(16 + iconSize + 6, 16, '', {
+
+    this.goldText = this.add.text(badgeX + 10, badgeY, '', {
       fontSize: '20px',
       color: '#ffd700',
       fontFamily: 'Arial',
       fontStyle: 'bold',
       stroke: '#000000',
-      strokeThickness: 3,
-    });
+      strokeThickness: 2,
+    }).setOrigin(0.5);
 
     // Collection display: icon + text
+    /*
     if (this.textures.exists('icon_book')) {
       this.add.image(GAME_WIDTH - 16 - 50, 24, 'icon_book').setDisplaySize(iconSize, iconSize);
     }
@@ -37,8 +50,10 @@ export default class HUDScene extends Phaser.Scene {
       stroke: '#000000',
       strokeThickness: 2,
     }).setOrigin(1, 0);
+    */
 
     // Energy display: icon + text
+    /*
     if (this.textures.exists('icon_energy')) {
       this.add.image(16 + iconSize / 2, 52, 'icon_energy').setDisplaySize(iconSize, iconSize);
     }
@@ -57,9 +72,11 @@ export default class HUDScene extends Phaser.Scene {
       stroke: '#000000',
       strokeThickness: 1,
     });
+    */
 
-    this.createBottomButtons();
+    // this.createBottomButtons();
 
+    /*
     const btnY = GAME_HEIGHT - 40;
     this.buyEnergyBg = this.add.rectangle(GAME_WIDTH / 2, btnY, 180, 36, 0x444466, 0.8)
       .setStrokeStyle(2, 0x8888cc)
@@ -85,6 +102,7 @@ export default class HUDScene extends Phaser.Scene {
         this.playSound('error_denied');
       }
     });
+    */
 
     this.lootPopup = this.add.text(GAME_WIDTH / 2, 120, '', {
       fontSize: '18px',
@@ -96,6 +114,7 @@ export default class HUDScene extends Phaser.Scene {
       strokeThickness: 3,
     }).setOrigin(0.5).setAlpha(0);
 
+    /*
     this.noEnergyText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'No energy!\nWait or refill below', {
       fontSize: '20px',
       color: '#ff4444',
@@ -105,13 +124,14 @@ export default class HUDScene extends Phaser.Scene {
       stroke: '#000000',
       strokeThickness: 3,
     }).setOrigin(0.5).setAlpha(0);
+    */
 
     this.updateDisplay();
   }
 
   playSound(key) {
     try {
-      if (this.sound && this.sound.get(key)) {
+      if (this.sound && this.cache.audio.exists(key)) {
         this.sound.play(key);
       }
     } catch (e) { /* noop */ }
@@ -127,13 +147,14 @@ export default class HUDScene extends Phaser.Scene {
   updateDisplay() {
     this.goldText.setText(`${this.progression.gold}`);
     const cm = this.progression.collection;
-    this.collectionText.setText(`${cm.getCollectedCount()}/${cm.getTotalPossible()}`);
+    // this.collectionText.setText(`${cm.getCollectedCount()}/${cm.getTotalPossible()}`);
 
     if (this.energyManager) {
       this.energyManager.tick();
-      this.energyText.setText(`${this.energyManager.currentEnergy}/${this.energyManager.maxEnergy}`);
+      // this.energyText.setText(`${this.energyManager.currentEnergy}/${this.energyManager.maxEnergy}`);
 
       const remaining = this.energyManager.getTimeUntilNextRegen();
+      /*
       if (remaining > 0 && this.energyManager.currentEnergy < this.energyManager.maxEnergy) {
         const secs = Math.ceil(remaining / 1000);
         this.regenTimerText.setText(`Next in ${secs}s`);
@@ -142,6 +163,7 @@ export default class HUDScene extends Phaser.Scene {
       }
 
       this.noEnergyText.setAlpha(this.energyManager.currentEnergy <= 0 ? 0.8 : 0);
+      */
     }
   }
 

@@ -9,12 +9,29 @@ export default class Chicken {
     this.x = GAME_WIDTH / 2;
     this.direction = 1;
 
-    this.graphic = scene.add.rectangle(this.x, CHICKEN.y, CHICKEN.width, CHICKEN.height, 0xff8c00)
-      .setStrokeStyle(2, 0xffa040);
+    this.container = scene.add.container(this.x, CHICKEN.y);
 
-    this.label = scene.add.text(this.x, CHICKEN.y, '🐔', {
+    this.graphic = scene.add.graphics()
+      .fillStyle(0xff8c00, 0.9)
+      .fillRoundedRect(-CHICKEN.width / 2, -CHICKEN.height / 2, CHICKEN.width, CHICKEN.height, 12)
+      .lineStyle(2, 0xffa040, 1)
+      .strokeRoundedRect(-CHICKEN.width / 2, -CHICKEN.height / 2, CHICKEN.width, CHICKEN.height, 12);
+
+    this.label = scene.add.text(0, 0, '🐔', {
       fontSize: '28px',
     }).setOrigin(0.5);
+
+    this.container.add([this.graphic, this.label]);
+
+    // Bobbing animation
+    scene.tweens.add({
+      targets: this.container,
+      y: CHICKEN.y - 5,
+      duration: 500,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
   }
 
   update() {
@@ -22,8 +39,7 @@ export default class Chicken {
     if (this.x >= this.maxX || this.x <= this.minX) {
       this.direction *= -1;
     }
-    this.graphic.setX(this.x);
-    this.label.setX(this.x);
+    this.container.setX(this.x);
   }
 
   getDropX() {

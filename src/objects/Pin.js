@@ -9,6 +9,17 @@ export default class Pin {
       friction: 0.0,
       label: 'pin',
     });
-    this.graphic = scene.add.circle(x, y, BOARD.pinRadius, 0xffffff, 0.7);
+    
+    this.container = scene.add.container(x, y);
+    
+    // Outer glow
+    this.glow = scene.add.circle(0, 0, BOARD.pinRadius * 2.5, 0x88ccff, 0.3);
+    this.glow.setBlendMode(Phaser.BlendModes.ADD);
+    
+    // Inner core
+    this.core = scene.add.circle(0, 0, BOARD.pinRadius, 0xffffff, 1);
+    
+    this.container.add([this.glow, this.core]);
+    this.graphic = this.container; // Keep reference for GameScene tweens
   }
 }

@@ -28,7 +28,9 @@ export default class GameScene extends Phaser.Scene {
   }
 
   create() {
-    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x16213e);
+    const bg = this.add.graphics();
+    bg.fillGradientStyle(0x0f172a, 0x0f172a, 0x3b0764, 0x3b0764, 1);
+    bg.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
     this.createWalls();
     this.createPins();
@@ -43,13 +45,7 @@ export default class GameScene extends Phaser.Scene {
       this.dropEgg();
     });
 
-    this.dropCountText = this.add.text(GAME_WIDTH / 2, 20, '', {
-      fontSize: '16px',
-      color: '#ffcc00',
-      fontFamily: 'Arial',
-      stroke: '#000000',
-      strokeThickness: 2,
-    }).setOrigin(0.5);
+    this.createMegaProgressBar();
     this.updateDropCountText();
 
     this.scene.launch('HUDScene', {
@@ -65,6 +61,33 @@ export default class GameScene extends Phaser.Scene {
         this.sound.play('bg_music', { loop: true, volume: 0.15 });
       }
     } catch (e) { /* audio context not ready */ }
+  }
+
+  createMegaProgressBar() {
+    this.megaProgressContainer = this.add.container(GAME_WIDTH / 2, 80);
+    
+    const barWidth = 200;
+    const barHeight = 16;
+    
+    // Background
+    const bg = this.add.graphics()
+      .fillStyle(0x000000, 0.5)
+      .fillRoundedRect(-barWidth / 2, -barHeight / 2, barWidth, barHeight, barHeight / 2)
+      .lineStyle(2, 0x444444)
+      .strokeRoundedRect(-barWidth / 2, -barHeight / 2, barWidth, barHeight, barHeight / 2);
+      
+    this.megaProgressFill = this.add.graphics();
+    this.megaProgressContainer.add([bg, this.megaProgressFill]);
+    
+    this.megaText = this.add.text(0, -20, 'MEGA EGG PROGRESS', {
+      fontSize: '12px',
+      color: '#aaaaaa',
+      fontFamily: 'Arial',
+      fontStyle: 'bold',
+      letterSpacing: 1
+    }).setOrigin(0.5);
+    
+    this.megaProgressContainer.add(this.megaText);
   }
 
   createWalls() {
@@ -120,11 +143,13 @@ export default class GameScene extends Phaser.Scene {
   }
 
   dropEgg() {
+    /*
     if (this.energyManager && this.energyManager.currentEnergy <= 0) {
       this.playSound('error_denied');
       return;
     }
     if (this.energyManager) this.energyManager.useEnergy();
+    */
 
     this.dropCount++;
     const isMega = this.dropCount % EGG.megaEvery === 0;
@@ -197,18 +222,39 @@ export default class GameScene extends Phaser.Scene {
       });
     }
 
-    // Pin glow
+    // Pin glow + particle burst
     const pin = this.pins.find(p => p.body === pinBody);
     if (pin) {
-      const origAlpha = pin.graphic.alpha;
+      // Glow pulse
       this.tweens.add({
-        targets: pin.graphic,
-        alpha: 1,
+        targets: pin.glow,
+        scale: 1.5,
+        alpha: 0.8,
         duration: 80,
         yoyo: true,
         ease: 'Sine.easeOut',
-        onComplete: () => { pin.graphic.alpha = origAlpha; },
       });
+      
+      // Particle burst
+      const x = pin.container.x;
+      const y = pin.container.y;
+      for (let i = 0; i < 4; i++) {
+        const particle = this.add.circle(x, y, 2, 0x88ccff);
+        particle.setBlendMode(Phaser.BlendModes.ADD);
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Phaser.Math.Between(10, 30);
+        
+        this.tweens.add({
+          targets: particle,
+          x: x + Math.cos(angle) * speed,
+          y: y + Math.sin(angle) * speed,
+          alpha: 0,
+          scale: 0,
+          duration: 300,
+          ease: 'Power2',
+          onComplete: () => particle.destroy()
+        });
+      }
     }
   }
 
@@ -327,6 +373,7 @@ export default class GameScene extends Phaser.Scene {
       const speed = Phaser.Math.Between(40, isMega ? 120 : 80);
       const size = Phaser.Math.Between(2, 5);
       const particle = this.add.circle(x, y, size, color);
+      particle.setBlendMode(Phaser.BlendModes.ADD);
 
       this.tweens.add({
         targets: particle,
@@ -334,29 +381,30 @@ export default class GameScene extends Phaser.Scene {
         y: y + Math.sin(angle) * speed,
         alpha: 0,
         scale: 0,
-        duration: Phaser.Math.Between(300, 600),
-        ease: 'Power2',
+        duration: Phaser.Math.Between(400, 800),
+        ease: 'Cubic.easeOut',
         onComplete: () => particle.destroy(),
       });
     }
 
     // Loot emoji pop
     const emoji = this.add.text(x, y, isMega ? '⭐' : '✨', {
-      fontSize: isMega ? '32px' : '24px',
+      fontSize: isMega ? '36px' : '28px',
     }).setOrigin(0.5).setScale(0);
 
     this.tweens.add({
       targets: emoji,
-      scale: 1.2,
-      duration: 200,
+      scale: 1.5,
+      duration: 300,
       ease: 'Back.easeOut',
       onComplete: () => {
         this.tweens.add({
           targets: emoji,
           alpha: 0,
-          y: y - 30,
-          duration: 500,
-          delay: 200,
+          y: y - 50,
+          duration: 600,
+          delay: 300,
+          ease: 'Cubic.easeIn',
           onComplete: () => emoji.destroy(),
         });
       },
@@ -394,9 +442,8 @@ export default class GameScene extends Phaser.Scene {
   }
 
   playSound(key) {
-    // Sound hook -- graceful no-op until audio assets are loaded
     try {
-      if (this.sound && this.sound.get(key)) {
+      if (this.sound && this.cache.audio.exists(key)) {
         this.sound.play(key);
       }
     } catch (e) {
@@ -429,8 +476,39 @@ export default class GameScene extends Phaser.Scene {
   }
 
   updateDropCountText() {
-    const untilMega = EGG.megaEvery - (this.dropCount % EGG.megaEvery);
-    this.dropCountText.setText(`Drops: ${this.dropCount}  |  Mega in: ${untilMega}`);
+    const currentProgress = this.dropCount % EGG.megaEvery;
+    const barWidth = 196;
+    const barHeight = 12;
+    
+    this.megaProgressFill.clear();
+    
+    if (currentProgress > 0) {
+      const fillWidth = (currentProgress / EGG.megaEvery) * barWidth;
+      this.megaProgressFill.fillStyle(0xffd700, 1);
+      this.megaProgressFill.fillRoundedRect(-barWidth / 2 + 2, -barHeight / 2 + 2, fillWidth, barHeight - 4, (barHeight - 4) / 2);
+    }
+    
+    if (currentProgress === EGG.megaEvery - 1) {
+      this.megaText.setText('MEGA EGG READY!');
+      this.megaText.setColor('#ffd700');
+      if (!this.megaTween) {
+        this.megaTween = this.tweens.add({
+          targets: this.megaText,
+          scale: 1.1,
+          yoyo: true,
+          repeat: -1,
+          duration: 400
+        });
+      }
+    } else {
+      this.megaText.setText('MEGA EGG PROGRESS');
+      this.megaText.setColor('#aaaaaa');
+      if (this.megaTween) {
+        this.megaTween.stop();
+        this.megaTween = null;
+        this.megaText.setScale(1);
+      }
+    }
   }
 
   update() {
