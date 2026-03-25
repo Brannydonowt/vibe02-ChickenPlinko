@@ -1,0 +1,413 @@
+import { GAME_WIDTH, GAME_HEIGHT, BOARD, BINS, EGG, RARITY_WEIGHTS_BY_LEVEL } from '../config/gameConfig.js';
+import Pin from '../objects/Pin.js';
+import Bin from '../objects/Bin.js';
+import Chicken from '../objects/Chicken.js';
+import Egg from '../objects/Egg.js';
+import { rollLoot, rollMegaLoot, rollWithWeights, rollMegaWithWeights } from '../systems/LootTable.js';
+
+const RARITY_COLORS = {
+  Common: 0x9e9e9e,
+  Uncommon: 0x4caf50,
+  Rare: 0x2196f3,
+  Epic: 0x9c27b0,
+  Legendary: 0xffc107,
+};
+
+export default class GameScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'GameScene' });
+  }
+
+  init(data) {
+    this.progression = data.progression;
+    this.energyManager = data.energyManager;
+    this.eggs = [];
+    this.bins = [];
+    this.pins = [];
+    this.dropCount = 0;
+  }
+
+  create() {
+    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x16213e);
+
+    this.createWalls();
+    this.createPins();
+    this.createBins();
+    this.chicken = new Chicken(this);
+
+    this.matter.world.on('collisionstart', (event) => {
+      this.handleCollisions(event.pairs);
+    });
+
+    this.input.on('pointerdown', () => {
+      this.dropEgg();
+    });
+
+    this.dropCountText = this.add.text(GAME_WIDTH / 2, 20, '', {
+      fontSize: '16px',
+      color: '#ffcc00',
+      fontFamily: 'Arial',
+      stroke: '#000000',
+      strokeThickness: 2,
+    }).setOrigin(0.5);
+    this.updateDropCountText();
+
+    this.scene.launch('HUDScene', {
+      progression: this.progression,
+      energyManager: this.energyManager,
+    });
+  }
+
+  createWalls() {
+    const wallThickness = 20;
+    const boardBottom = BOARD.topMargin + BOARD.pinRows * BOARD.pinSpacingY + BINS.height + 30;
+
+    this.matter.add.rectangle(-wallThickness / 2, GAME_HEIGHT / 2, wallThickness, GAME_HEIGHT, { isStatic: true });
+    this.matter.add.rectangle(GAME_WIDTH + wallThickness / 2, GAME_HEIGHT / 2, wallThickness, GAME_HEIGHT, { isStatic: true });
+    this.matter.add.rectangle(GAME_WIDTH / 2, boardBottom + 40, GAME_WIDTH, wallThickness, {
+      isStatic: true,
+      isSensor: true,
+      label: 'floor',
+    });
+  }
+
+  createPins() {
+    const startX = BOARD.sideMargin + BOARD.pinSpacingX / 2;
+    const startY = BOARD.topMargin;
+
+    for (let row = 0; row < BOARD.pinRows; row++) {
+      const cols = row % 2 === 0 ? BOARD.pinCols : BOARD.pinCols - 1;
+      const offsetX = row % 2 === 0 ? 0 : BOARD.pinSpacingX / 2;
+
+      for (let col = 0; col < cols; col++) {
+        const x = startX + col * BOARD.pinSpacingX + offsetX;
+        const y = startY + row * BOARD.pinSpacingY;
+        const pin = new Pin(this, x, y);
+        this.pins.push(pin);
+      }
+    }
+  }
+
+  createBins() {
+    const boardBottom = BOARD.topMargin + BOARD.pinRows * BOARD.pinSpacingY;
+    const binWidth = GAME_WIDTH / BINS.count;
+    const binY = boardBottom + BINS.height / 2;
+
+    for (let i = 0; i < BINS.count; i++) {
+      const x = binWidth / 2 + i * binWidth;
+      const rarity = BINS.rarities[i];
+      const bin = new Bin(this, x, binY, binWidth, rarity, i);
+      this.bins.push(bin);
+    }
+
+    for (let i = 0; i <= BINS.count; i++) {
+      const x = i * binWidth;
+      this.matter.add.rectangle(x, boardBottom + BINS.height / 2, 4, BINS.height + 20, {
+        isStatic: true,
+        label: 'divider',
+      });
+      this.add.rectangle(x, boardBottom + BINS.height / 2, 2, BINS.height + 20, 0xffffff, 0.3);
+    }
+  }
+
+  dropEgg() {
+    if (this.energyManager && this.energyManager.currentEnergy <= 0) return;
+    if (this.energyManager) this.energyManager.useEnergy();
+
+    this.dropCount++;
+    const isMega = this.dropCount % EGG.megaEvery === 0;
+    const dropX = this.chicken.getDropX();
+
+    if (isMega) {
+      this.megaEggFanfare();
+    }
+
+    this.playSound('egg_drop');
+
+    const egg = new Egg(this, dropX, isMega);
+    this.eggs.push(egg);
+
+    const chickenLevel = this.progression ? this.progression.chickenLevel : 0;
+    const bonusChance = chickenLevel * 0.1;
+    if (bonusChance > 0 && Math.random() < bonusChance) {
+      const offset = Phaser.Math.Between(-15, 15);
+      this.time.delayedCall(80, () => {
+        const bonus = new Egg(this, dropX + offset, false);
+        this.eggs.push(bonus);
+      });
+    }
+
+    this.updateDropCountText();
+  }
+
+  handleCollisions(pairs) {
+    for (const pair of pairs) {
+      const { bodyA, bodyB } = pair;
+      const eggBody = this.findEggBody(bodyA, bodyB);
+      const binBody = this.findBinBody(bodyA, bodyB);
+      const pinBody = this.findLabelledBody(bodyA, bodyB, 'pin');
+
+      // Egg hit a pin -- squash-and-stretch + pin glow
+      if (eggBody && pinBody && eggBody.eggRef) {
+        this.onPinBounce(eggBody.eggRef, pinBody);
+      }
+
+      if (eggBody && binBody && binBody.binRef) {
+        const egg = eggBody.eggRef;
+        if (egg && !egg.settled) {
+          egg.settled = true;
+          this.onEggLanded(egg, binBody.binRef);
+        }
+      }
+
+      const floorBody = this.findLabelledBody(bodyA, bodyB, 'floor');
+      const floorEgg = this.findEggBody(bodyA, bodyB);
+      if (floorBody && floorEgg && floorEgg.eggRef && !floorEgg.eggRef.settled) {
+        floorEgg.eggRef.settled = true;
+        this.removeEgg(floorEgg.eggRef);
+      }
+    }
+  }
+
+  onPinBounce(egg, pinBody) {
+    this.playSound('pin_bounce');
+
+    // Squash-and-stretch on egg
+    if (egg.graphic && !egg.settled) {
+      this.tweens.add({
+        targets: egg.graphic,
+        scaleX: 1.3,
+        scaleY: 0.7,
+        duration: 50,
+        yoyo: true,
+        ease: 'Sine.easeOut',
+      });
+    }
+
+    // Pin glow
+    const pin = this.pins.find(p => p.body === pinBody);
+    if (pin) {
+      const origAlpha = pin.graphic.alpha;
+      this.tweens.add({
+        targets: pin.graphic,
+        alpha: 1,
+        duration: 80,
+        yoyo: true,
+        ease: 'Sine.easeOut',
+        onComplete: () => { pin.graphic.alpha = origAlpha; },
+      });
+    }
+  }
+
+  megaEggFanfare() {
+    // Screen flash
+    const flash = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0xffd700, 0.4);
+    this.tweens.add({
+      targets: flash,
+      alpha: 0,
+      duration: 400,
+      ease: 'Power2',
+      onComplete: () => flash.destroy(),
+    });
+
+    // Camera shake
+    this.cameras.main.shake(300, 0.01);
+
+    // Mega announcement text
+    const megaText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 50, '⭐ MEGA EGG! ⭐', {
+      fontSize: '36px',
+      color: '#ffd700',
+      fontFamily: 'Arial',
+      fontStyle: 'bold',
+      stroke: '#000000',
+      strokeThickness: 4,
+    }).setOrigin(0.5).setScale(0);
+
+    this.tweens.add({
+      targets: megaText,
+      scale: 1.2,
+      duration: 300,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        this.tweens.add({
+          targets: megaText,
+          alpha: 0,
+          y: megaText.y - 40,
+          duration: 800,
+          delay: 400,
+          ease: 'Power2',
+          onComplete: () => megaText.destroy(),
+        });
+      },
+    });
+  }
+
+  onEggLanded(egg, bin) {
+    const landX = egg.body.position.x;
+    const landY = egg.body.position.y;
+    const isMega = egg.isMega;
+
+    this.playSound('bin_land');
+
+    this.time.delayedCall(100, () => {
+      this.removeEgg(egg);
+
+      // Hatch animation
+      this.playHatchAnimation(landX, landY, bin.rarity, isMega);
+
+      const binLevel = this.progression ? this.progression.binLevel : 0;
+      const weights = RARITY_WEIGHTS_BY_LEVEL[binLevel] || RARITY_WEIGHTS_BY_LEVEL[0];
+
+      let items;
+      if (bin.rarity === 'Legendary' || bin.rarity === 'Epic') {
+        items = isMega ? rollMegaLoot(bin.rarity, 3) : [rollLoot(bin.rarity)];
+      } else {
+        items = isMega ? rollMegaWithWeights(weights, 3) : [rollWithWeights(weights)];
+      }
+
+      let totalGold = 0;
+      for (const item of items) {
+        totalGold += item.gold;
+        this.progression.collection.addItem(item);
+      }
+      this.progression.addGold(totalGold);
+
+      // Floating gold number
+      this.showFloatingGold(landX, landY - 20, totalGold);
+
+      const hudScene = this.scene.get('HUDScene');
+      if (hudScene && hudScene.showLoot) {
+        hudScene.showLoot(items);
+      }
+
+      this.playSound('hatch');
+    });
+  }
+
+  playHatchAnimation(x, y, rarity, isMega) {
+    const color = RARITY_COLORS[rarity] || 0xffffff;
+
+    // Egg crack visual
+    const shell = this.add.circle(x, y, isMega ? 18 : 12, 0xfafafa)
+      .setStrokeStyle(2, 0xcccccc);
+
+    this.tweens.add({
+      targets: shell,
+      scaleX: 1.5,
+      scaleY: 1.5,
+      alpha: 0,
+      duration: 300,
+      ease: 'Power2',
+      onComplete: () => shell.destroy(),
+    });
+
+    // Particle burst
+    const particleCount = isMega ? 20 : 10;
+    for (let i = 0; i < particleCount; i++) {
+      const angle = (Math.PI * 2 * i) / particleCount;
+      const speed = Phaser.Math.Between(40, isMega ? 120 : 80);
+      const size = Phaser.Math.Between(2, 5);
+      const particle = this.add.circle(x, y, size, color);
+
+      this.tweens.add({
+        targets: particle,
+        x: x + Math.cos(angle) * speed,
+        y: y + Math.sin(angle) * speed,
+        alpha: 0,
+        scale: 0,
+        duration: Phaser.Math.Between(300, 600),
+        ease: 'Power2',
+        onComplete: () => particle.destroy(),
+      });
+    }
+
+    // Loot emoji pop
+    const emoji = this.add.text(x, y, isMega ? '⭐' : '✨', {
+      fontSize: isMega ? '32px' : '24px',
+    }).setOrigin(0.5).setScale(0);
+
+    this.tweens.add({
+      targets: emoji,
+      scale: 1.2,
+      duration: 200,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        this.tweens.add({
+          targets: emoji,
+          alpha: 0,
+          y: y - 30,
+          duration: 500,
+          delay: 200,
+          onComplete: () => emoji.destroy(),
+        });
+      },
+    });
+  }
+
+  showFloatingGold(x, y, amount) {
+    const text = this.add.text(x, y, `+${amount}g`, {
+      fontSize: '18px',
+      color: '#ffd700',
+      fontFamily: 'Arial',
+      fontStyle: 'bold',
+      stroke: '#000000',
+      strokeThickness: 3,
+    }).setOrigin(0.5);
+
+    this.tweens.add({
+      targets: text,
+      y: y - 50,
+      alpha: 0,
+      duration: 1200,
+      ease: 'Power2',
+      onComplete: () => text.destroy(),
+    });
+  }
+
+  playSound(key) {
+    // Sound hook -- graceful no-op until audio assets are loaded
+    try {
+      if (this.sound && this.sound.get(key)) {
+        this.sound.play(key);
+      }
+    } catch (e) {
+      // audio not available
+    }
+  }
+
+  findEggBody(a, b) {
+    if (a.label === 'egg' || a.label === 'megaEgg') return a;
+    if (b.label === 'egg' || b.label === 'megaEgg') return b;
+    return null;
+  }
+
+  findBinBody(a, b) {
+    if (a.label && a.label.startsWith('bin_')) return a;
+    if (b.label && b.label.startsWith('bin_')) return b;
+    return null;
+  }
+
+  findLabelledBody(a, b, label) {
+    if (a.label === label) return a;
+    if (b.label === label) return b;
+    return null;
+  }
+
+  removeEgg(egg) {
+    const idx = this.eggs.indexOf(egg);
+    if (idx !== -1) this.eggs.splice(idx, 1);
+    egg.destroy();
+  }
+
+  updateDropCountText() {
+    const untilMega = EGG.megaEvery - (this.dropCount % EGG.megaEvery);
+    this.dropCountText.setText(`Drops: ${this.dropCount}  |  Mega in: ${untilMega}`);
+  }
+
+  update() {
+    this.chicken.update();
+    for (const egg of this.eggs) {
+      egg.update();
+    }
+  }
+}
