@@ -18,7 +18,10 @@ export default class LeaderboardScene extends Phaser.Scene {
   create() {
     this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x0e0e1a, 0.95);
 
-    this.add.text(GAME_WIDTH / 2, 50, '🏆 Leaderboard', {
+    if (this.textures.exists('icon_trophy')) {
+      this.add.image(GAME_WIDTH / 2 - 90, 50, 'icon_trophy').setDisplaySize(28, 28);
+    }
+    this.add.text(GAME_WIDTH / 2, 50, 'Leaderboard', {
       fontSize: '24px',
       color: '#ffd700',
       fontFamily: 'Arial',
@@ -47,18 +50,41 @@ export default class LeaderboardScene extends Phaser.Scene {
         fontSize: '14px', color: isPlayer ? '#ffffff' : '#cccccc', fontFamily: 'Arial',
       }).setOrigin(0, 0.5);
 
-      this.add.text(GAME_WIDTH - 40, y, `${entry.score}g`, {
+      if (this.textures.exists('icon_coin')) {
+        this.add.image(GAME_WIDTH - 60, y, 'icon_coin').setDisplaySize(14, 14);
+      }
+      this.add.text(GAME_WIDTH - 40, y, `${entry.score}`, {
         fontSize: '14px', color: '#ffd700', fontFamily: 'Arial', fontStyle: 'bold',
       }).setOrigin(1, 0.5);
     });
 
+    this.createCloseButton();
+  }
+
+  createCloseButton() {
     const closeBtn = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT - 60, 160, 44, 0x664444, 0.9)
       .setStrokeStyle(2, 0xaa6666)
       .setInteractive({ useHandCursor: true });
-    this.add.text(GAME_WIDTH / 2, GAME_HEIGHT - 60, '✕ Close', {
+
+    if (this.textures.exists('icon_close')) {
+      this.add.image(GAME_WIDTH / 2 - 40, GAME_HEIGHT - 60, 'icon_close').setDisplaySize(18, 18);
+    }
+    this.add.text(GAME_WIDTH / 2 + 4, GAME_HEIGHT - 60, 'Close', {
       fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold',
     }).setOrigin(0.5);
-    closeBtn.on('pointerdown', () => this.scene.stop());
+
+    closeBtn.on('pointerdown', () => {
+      this.playSound('button_click');
+      this.scene.stop();
+    });
+  }
+
+  playSound(key) {
+    try {
+      if (this.sound && this.sound.get(key)) {
+        this.sound.play(key);
+      }
+    } catch (e) { /* noop */ }
   }
 
   generateLeaderboard() {

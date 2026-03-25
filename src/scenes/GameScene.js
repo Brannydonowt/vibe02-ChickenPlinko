@@ -56,6 +56,15 @@ export default class GameScene extends Phaser.Scene {
       progression: this.progression,
       energyManager: this.energyManager,
     });
+
+    if (this.sound && this.sound.get('bg_music') === null && this.cache.audio.exists('bg_music')) {
+      this.sound.add('bg_music');
+    }
+    try {
+      if (this.cache.audio.exists('bg_music') && !this.sound.get('bg_music')?.isPlaying) {
+        this.sound.play('bg_music', { loop: true, volume: 0.15 });
+      }
+    } catch (e) { /* audio context not ready */ }
   }
 
   createWalls() {
@@ -111,7 +120,10 @@ export default class GameScene extends Phaser.Scene {
   }
 
   dropEgg() {
-    if (this.energyManager && this.energyManager.currentEnergy <= 0) return;
+    if (this.energyManager && this.energyManager.currentEnergy <= 0) {
+      this.playSound('error_denied');
+      return;
+    }
     if (this.energyManager) this.energyManager.useEnergy();
 
     this.dropCount++;
@@ -120,6 +132,7 @@ export default class GameScene extends Phaser.Scene {
 
     if (isMega) {
       this.megaEggFanfare();
+      this.playSound('mega_fanfare');
     }
 
     this.playSound('egg_drop');
@@ -271,8 +284,14 @@ export default class GameScene extends Phaser.Scene {
         this.progression.collection.addItem(item);
       }
       this.progression.addGold(totalGold);
+      this.playSound('gold_collect');
 
-      // Floating gold number
+      // Rarity-specific alert
+      const bestRarity = this.getBestRarity(items);
+      if (bestRarity === 'Legendary') this.playSound('legendary_alert');
+      else if (bestRarity === 'Epic') this.playSound('epic_alert');
+      else if (bestRarity === 'Rare') this.playSound('rare_alert');
+
       this.showFloatingGold(landX, landY - 20, totalGold);
 
       const hudScene = this.scene.get('HUDScene');
@@ -362,6 +381,16 @@ export default class GameScene extends Phaser.Scene {
       ease: 'Power2',
       onComplete: () => text.destroy(),
     });
+  }
+
+  getBestRarity(items) {
+    const order = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
+    let best = 0;
+    for (const item of items) {
+      const idx = order.indexOf(item.rarity);
+      if (idx > best) best = idx;
+    }
+    return order[best];
   }
 
   playSound(key) {

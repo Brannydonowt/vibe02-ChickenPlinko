@@ -7,7 +7,7 @@ export default class Egg {
     this.settled = false;
 
     const radius = isMega ? EGG.megaRadius : EGG.radius;
-    const color = isMega ? 0xffd700 : 0xfafafa;
+    const textureKey = isMega ? 'egg_yellow' : 'egg_white';
 
     this.body = scene.matter.add.circle(x, CHICKEN.y + 30, radius, {
       restitution: EGG.restitution,
@@ -17,28 +17,24 @@ export default class Egg {
     });
     this.body.eggRef = this;
 
-    this.graphic = scene.add.circle(x, CHICKEN.y + 30, radius, color)
-      .setStrokeStyle(2, isMega ? 0xffab00 : 0xcccccc);
-
-    if (isMega) {
-      this.emoji = scene.add.text(x, CHICKEN.y + 30, '⭐', {
-        fontSize: `${radius}px`,
-      }).setOrigin(0.5);
+    const displaySize = radius * 2.2;
+    if (scene.textures.exists(textureKey)) {
+      this.graphic = scene.add.image(x, CHICKEN.y + 30, textureKey)
+        .setDisplaySize(displaySize, displaySize);
+    } else {
+      this.graphic = scene.add.circle(x, CHICKEN.y + 30, radius, isMega ? 0xffd700 : 0xfafafa)
+        .setStrokeStyle(2, isMega ? 0xffab00 : 0xcccccc);
     }
   }
 
   update() {
     if (this.body && this.body.position) {
       this.graphic.setPosition(this.body.position.x, this.body.position.y);
-      if (this.emoji) {
-        this.emoji.setPosition(this.body.position.x, this.body.position.y);
-      }
     }
   }
 
   destroy() {
     this.scene.matter.world.remove(this.body);
     this.graphic.destroy();
-    if (this.emoji) this.emoji.destroy();
   }
 }
