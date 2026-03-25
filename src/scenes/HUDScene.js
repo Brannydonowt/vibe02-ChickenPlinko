@@ -20,9 +20,9 @@ export default class HUDScene extends Phaser.Scene {
     const badgeY = 30;
 
     this.add.graphics()
-      .fillStyle(0x000000, 0.6)
+      .fillStyle(0x1a2e1a, 0.78)
       .fillRoundedRect(badgeX - badgeWidth / 2, badgeY - badgeHeight / 2, badgeWidth, badgeHeight, badgeHeight / 2)
-      .lineStyle(2, 0xffd700, 0.8)
+      .lineStyle(2, 0xffd700, 0.9)
       .strokeRoundedRect(badgeX - badgeWidth / 2, badgeY - badgeHeight / 2, badgeWidth, badgeHeight, badgeHeight / 2);
 
     if (this.textures.exists('icon_coin')) {
@@ -189,6 +189,7 @@ export default class HUDScene extends Phaser.Scene {
 
   showSharePopup(items) {
     if (this.shareContainer) this.shareContainer.destroy();
+    if (this.shareTimer) this.shareTimer.remove(false);
 
     const bg = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 300, 200, 0x1a1a3e, 0.95)
       .setStrokeStyle(2, 0xffd700);
@@ -223,15 +224,17 @@ export default class HUDScene extends Phaser.Scene {
 
     this.shareContainer = this.add.container(0, 0, [bg, title, lootText, shareBtn, shareBtnText]);
 
-    this.time.delayedCall(4000, () => {
+    this.shareTimer = this.time.delayedCall(4000, () => {
       if (this.shareContainer) {
         this.tweens.add({
           targets: this.shareContainer,
           alpha: 0,
           duration: 500,
           onComplete: () => {
-            this.shareContainer.destroy();
-            this.shareContainer = null;
+            if (this.shareContainer) {
+              this.shareContainer.destroy();
+              this.shareContainer = null;
+            }
           },
         });
       }

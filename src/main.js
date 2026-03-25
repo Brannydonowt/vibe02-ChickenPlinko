@@ -26,6 +26,16 @@ class BootScene extends Phaser.Scene {
     this.load.image('icon_star', 'assets/icons/star.png');
     this.load.image('icon_close', 'assets/icons/close.png');
 
+    // Farm / sky theme
+    this.load.image('bg_sky', 'farm/bg-sky.png');
+    this.load.image('bg_clouds', 'farm/bg-clouds.png');
+    this.load.image('chicken_sprite', 'farm/chicken.png');
+    this.load.image('bucket', 'farm/bucket.png');
+    this.load.image('bush', 'farm/bush.png');
+    this.load.image('tree_decor', 'farm/tree.png');
+    this.load.image('wheat', 'farm/wheat.png');
+    this.load.image('fence_decor', 'farm/fence.png');
+
     // Egg sprites
     this.load.image('egg_white', 'assets/icons/egg-white.png');
     this.load.image('egg_green', 'assets/icons/egg-green.png');
@@ -97,7 +107,7 @@ const config = {
   width: GAME_WIDTH,
   height: GAME_HEIGHT,
   parent: 'game',
-  backgroundColor: '#1a1a2e',
+  backgroundColor: '#87CEEB',
   physics: {
     default: 'matter',
     matter: {

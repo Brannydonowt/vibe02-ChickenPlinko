@@ -28,13 +28,12 @@ export default class GameScene extends Phaser.Scene {
   }
 
   create() {
-    const bg = this.add.graphics();
-    bg.fillGradientStyle(0x0f172a, 0x0f172a, 0x3b0764, 0x3b0764, 1);
-    bg.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    this.createFarmBackground();
 
     this.createWalls();
     this.createPins();
     this.createBins();
+    this.createGroundDecorations();
     this.chicken = new Chicken(this);
 
     this.matter.world.on('collisionstart', (event) => {
@@ -63,17 +62,90 @@ export default class GameScene extends Phaser.Scene {
     } catch (e) { /* audio context not ready */ }
   }
 
+  createFarmBackground() {
+    if (this.textures.exists('bg_sky')) {
+      const sky = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'bg_sky');
+      sky.setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
+      sky.setDepth(-30);
+    } else {
+      const fallback = this.add.graphics();
+      fallback.fillGradientStyle(0x87ceeb, 0x87ceeb, 0xb0e0e6, 0xffdab9, 1);
+      fallback.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+      fallback.setDepth(-30);
+    }
+
+    if (this.textures.exists('bg_clouds')) {
+      const cloudStrip = this.add.image(GAME_WIDTH / 2, 95, 'bg_clouds');
+      cloudStrip.setDisplaySize(GAME_WIDTH * 1.15, 100);
+      cloudStrip.setAlpha(0.88);
+      cloudStrip.setDepth(-29);
+      this.tweens.add({
+        targets: cloudStrip,
+        x: { from: GAME_WIDTH / 2 - 18, to: GAME_WIDTH / 2 + 18 },
+        duration: 12000,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.inOut',
+      });
+    }
+
+    const grassTop = GAME_HEIGHT - 110;
+    const grass = this.add.graphics();
+    grass.fillGradientStyle(0x4a7c20, 0x4a7c20, 0x2d5016, 0x2d5016, 1);
+    grass.fillRect(0, grassTop, GAME_WIDTH, GAME_HEIGHT - grassTop);
+    grass.setDepth(-28);
+  }
+
+  createGroundDecorations() {
+    const baseY = GAME_HEIGHT - 10;
+
+    const place = (key, x, y, scale, flipX = false) => {
+      if (!this.textures.exists(key)) return;
+      const img = this.add.image(x, y, key);
+      img.setScale(scale);
+      if (flipX) img.setFlipX(true);
+      img.setDepth(-25);
+    };
+
+    if (this.textures.exists('fence_decor')) {
+      const fenceY = baseY - 22;
+      const segments = 5;
+      for (let i = 0; i < segments; i++) {
+        const fx = (GAME_WIDTH / (segments - 1)) * i;
+        place('fence_decor', fx, fenceY, 0.42);
+      }
+    }
+
+    place('tree_decor', -20, baseY - 70, 0.52);
+    place('tree_decor', GAME_WIDTH + 20, baseY - 70, 0.52, true);
+
+    place('bush', 32, baseY - 18, 0.38);
+    place('bush', GAME_WIDTH - 32, baseY - 18, 0.38, true);
+
+    if (this.textures.exists('wheat')) {
+      const binWidth = GAME_WIDTH / BINS.count;
+      const boardBottom = BOARD.topMargin + BOARD.pinRows * BOARD.pinSpacingY;
+      const wy = boardBottom + BINS.height * 0.65;
+      for (let i = 1; i < BINS.count; i += 2) {
+        const cx = i * binWidth;
+        this.add.image(cx - 10, wy, 'wheat').setScale(0.48).setDepth(-25);
+        this.add.image(cx + 10, wy + 2, 'wheat').setScale(0.42).setDepth(-25);
+      }
+    }
+  }
+
   createMegaProgressBar() {
     this.megaProgressContainer = this.add.container(GAME_WIDTH / 2, 80);
+    this.megaProgressContainer.setDepth(100);
     
     const barWidth = 200;
     const barHeight = 16;
     
-    // Background
+    // Background — readable on bright sky
     const bg = this.add.graphics()
-      .fillStyle(0x000000, 0.5)
+      .fillStyle(0x1a2e1a, 0.72)
       .fillRoundedRect(-barWidth / 2, -barHeight / 2, barWidth, barHeight, barHeight / 2)
-      .lineStyle(2, 0x444444)
+      .lineStyle(2, 0x5a7a4a)
       .strokeRoundedRect(-barWidth / 2, -barHeight / 2, barWidth, barHeight, barHeight / 2);
       
     this.megaProgressFill = this.add.graphics();
@@ -81,7 +153,7 @@ export default class GameScene extends Phaser.Scene {
     
     this.megaText = this.add.text(0, -20, 'MEGA EGG PROGRESS', {
       fontSize: '12px',
-      color: '#aaaaaa',
+      color: '#e8f0e8',
       fontFamily: 'Arial',
       fontStyle: 'bold',
       letterSpacing: 1
@@ -138,7 +210,8 @@ export default class GameScene extends Phaser.Scene {
         isStatic: true,
         label: 'divider',
       });
-      this.add.rectangle(x, boardBottom + BINS.height / 2, 2, BINS.height + 20, 0xffffff, 0.3);
+      const div = this.add.rectangle(x, boardBottom + BINS.height / 2, 2, BINS.height + 20, 0x5c3d0a, 0.55);
+      div.setDepth(1);
     }
   }
 
@@ -239,7 +312,7 @@ export default class GameScene extends Phaser.Scene {
       const x = pin.container.x;
       const y = pin.container.y;
       for (let i = 0; i < 4; i++) {
-        const particle = this.add.circle(x, y, 2, 0x88ccff);
+        const particle = this.add.circle(x, y, 2, i % 2 === 0 ? 0xffd700 : 0x90ee90);
         particle.setBlendMode(Phaser.BlendModes.ADD);
         const angle = Math.random() * Math.PI * 2;
         const speed = Phaser.Math.Between(10, 30);
@@ -502,7 +575,7 @@ export default class GameScene extends Phaser.Scene {
       }
     } else {
       this.megaText.setText('MEGA EGG PROGRESS');
-      this.megaText.setColor('#aaaaaa');
+      this.megaText.setColor('#e8f0e8');
       if (this.megaTween) {
         this.megaTween.stop();
         this.megaTween = null;

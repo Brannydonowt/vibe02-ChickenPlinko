@@ -9,17 +9,19 @@ export default class Pin {
       friction: 0.0,
       label: 'pin',
     });
-    
+
     this.container = scene.add.container(x, y);
-    
-    // Outer glow
-    this.glow = scene.add.circle(0, 0, BOARD.pinRadius * 2.5, 0x88ccff, 0.3);
+
+    // Soft warm glow (moccasin), lower intensity than old cyan
+    this.glow = scene.add.circle(0, 0, BOARD.pinRadius * 2.5, 0xffe4b5, 0.22);
     this.glow.setBlendMode(Phaser.BlendModes.ADD);
-    
-    // Inner core
-    this.core = scene.add.circle(0, 0, BOARD.pinRadius, 0xffffff, 1);
-    
+
+    // Wooden peg core
+    this.core = scene.add.circle(0, 0, BOARD.pinRadius, 0x8b6914, 1);
+    this.core.setStrokeStyle(1, 0x5c3d0a, 1);
+
     this.container.add([this.glow, this.core]);
+    this.container.setDepth(0);
     this.graphic = this.container; // Keep reference for GameScene tweens
   }
 }
