@@ -13,6 +13,7 @@ export default class CollectionScene extends Phaser.Scene {
   create() {
     this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x0e0e1a, 0.95);
 
+    
     const cm = this.progression.collection;
     this.add.text(GAME_WIDTH / 2, 50, '📖 Collection Book', {
       fontSize: '24px',
